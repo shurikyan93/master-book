@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MasterBook — Учёт и запись клиентов</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; padding-bottom: 76px; }
+    .hidden { display: none !important; }
+    .container { max-width: 560px; margin: 0 auto; padding: 10px; }
+    .hdr { position: sticky; top: 0; z-index: 40; background: #0f172a; color: #fff; padding: 12px 14px; border-radius: 16px; margin-bottom: 10px; box-shadow: 0 4px 16px rgba(15,23,42,.18); }
+    .card { background: #ffffff; border-radius: 14px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(15,23,42,.05); border: 1px solid #e2e8f0; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .between { justify-content: space-between; }
+    h1, h2, h3, h4 { margin: 0; }
+    button { font-family: inherit; border: none; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity .15s; }
+    button:active { opacity: .8; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-green { background: #059669; color: #fff; }
+    .btn-dark { background: #1e293b; color: #fff; }
+    .btn-amber { background: #f59e0b; color: #fff; }
+    .btn-light { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+    .btn-red { background: #fee2e2; color: #b91c1c; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    input, select, textarea { width: 100%; padding: 10px 11px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; font-family: inherit; background: #f8fafc; color: #0f172a; margin-bottom: 8px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #2563eb; background: #fff; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-new { background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; animation: pulse 1.8s infinite; }
+    .b-ok { background: #dcfce7; color: #166534; }
+    .b-free { background: #eff6ff; color: #1d4ed8; border: 1px dashed #93c5fd; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(245,158,11,.4); } 50% { box-shadow: 0 0 0 5px rgba(245,158,11,0); } }
+    .day-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .day-strip::-webkit-scrollbar { display: none; }
+    .day-pill { flex-shrink: 0; min-width: 56px; padding: 8px 6px; border-radius: 12px; text-align: center; background: #fff; border: 1px solid #cbd5e1; cursor: pointer; position: relative; }
+    .day-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .day-pill.off { background: #f8fafc; color: #94a3b8; border-style: dashed; }
+    .day-dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; position: absolute; top: 5px; right: 5px; }
+    .slot-free { border-left: 4px solid #10b981; background: #f0fdf4; padding: 9px 11px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .slot-busy { border-left: 4px solid #2563eb; background: #fff; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; padding: 10px 11px; border-radius: 10px; margin-bottom: 8px; }
+    .slot-busy.unread { border-left: 4px solid #f59e0b; background: #fffbeb; border-color: #fcd34d; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding: 6px 4px 8px; z-index: 50; box-shadow: 0 -2px 12px rgba(15,23,42,.06); }
+    .nav-btn { flex: 1; background: transparent; color: #64748b; flex-direction: column; gap: 3px; padding: 4px; font-size: 11px; border-radius: 8px; position: relative; }
+    .nav-btn.active { color: #2563eb; font-weight: 700; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 100; display: flex; align-items: flex-end; justify-content: center; padding: 10px; }
+    @media (min-width: 540px) { .modal-bg { align-items: center; } }
+    .modal-box { background: #fff; width: 100%; max-width: 500px; max-height: 88vh; overflow-y: auto; border-radius: 18px; padding: 16px; box-shadow: 0 12px 32px rgba(15,23,42,.25); }
+    .chk-row { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+    .chk-row input[type="checkbox"] { width: 19px; height: 19px; margin: 0; accent-color: #2563eb; flex-shrink: 0; }
+    .win-chip { padding: 8px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .win-chip.sel { background: #059669; color: #fff; border-color: #059669; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat-card { background: #1e293b; color: #fff; padding: 11px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="app-hdr" class="hdr"></div>
+    <div id="client-banner" class="card hidden" style="background:#eff6ff;border-color:#93c5fd;"></div>
+
+    <!-- Вкладка 1: Календарь и график -->
+    <div id="tab-schedule"></div>
+
+    <!-- Вкладка 2: Прайс услуг и рабочий график -->
+    <div id="tab-services" class="hidden"></div>
+
+    <!-- Вкладка 3: Клиенты и напоминания -->
+    <div id="tab-clients" class="hidden"></div>
+
+    <!-- Вкладка 4: Доход мастера -->
+    <div id="tab-income" class="hidden"></div>
+  </div>
+
+  <!-- Нижняя навигация -->
+  <nav id="bottom-nav" class="nav"></nav>
+
+  <!-- Модальное окно -->
+  <div id="modal-bg" class="modal-bg hidden" onclick="if(event.target===this)closeModal()">
+    <div id="modal-box" class="modal-box"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
