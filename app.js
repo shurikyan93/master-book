@@ -617,7 +617,7 @@ function renderClientsTab() {
     const ago = daysAgo(c.lastVisit);
     const promoMsg = encodeURIComponent(`Привет, ${c.name}! Давно не виделись 😊 На этой неделе есть свободные окошки и для вас действует скидка ${c.discount || 10}%. Записать вас?`);
     const waDigits = String(c.phone).replace(/\D/g, '');
-    const waLink = `https://wa.me{waDigits}?text=${promoMsg}`;
+    const waLink = 'https://wa.me' + waDigits + '?text=' + promoMsg;
     return `<div class="card" style="padding:13px;">
       <div class="row between">
         <div class="row" style="flex:1;min-width:0;gap:10px;">
@@ -669,128 +669,50 @@ function saveClientForm(editId) {
   } else state.clients.unshift({ id: Date.now(), name, phone, discount, note, lastVisit: addDaysStr(0) });
   saveState(); closeModal(); renderAll();
 }
-function renderServicesTab() {
-  const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-  const dayBtns = days.map((d, idx) => {
-    const isWork = !(state.scheduleCfg.offDays || []).includes(idx);
-    return `<button type="button" class="btn-sm ${isWork ? 'btn-primary' : 'btn-light'}" style="flex:1;padding:8px 2px;" onclick="toggleWorkDay(${idx})">${d}</button>`;
-  }).join('');
+function renderIncomeTab() {
+  const todayStr = addDaysStr(0);
+  const monthPrefix = todayStr.slice(0, 7);
+  const todaySum = state.bookings.filter(b => b.date === todayStr).reduce((a, b) => a + calcBookingMeta(b.serviceIds, b.discount).finalPrice, 0);
+  const monthBookings = state.bookings.filter(b => b.date.startsWith(monthPrefix));
+  const monthSum = monthBookings.reduce((a, b) => a + calcBookingMeta(b.serviceIds, b.discount).finalPrice, 0);
+  const avgCheck = monthBookings.length ? Math.round(monthSum / monthBookings.length) : 0;
+  const pct = Math.min(100, Math.round((monthSum / (state.monthPlan || 100000)) * 100));
 
-  const srvHtml = state.services.map(s => `<div class="row between" style="padding:10px 0;border-bottom:0.5px solid var(--line);">
-    <div style="flex:1;padding-right:8px;"><strong>${s.name}</strong><br><small style="color:var(--muted);">${ICONS.clock} ${s.dur} мин · <strong style="color:var(--mint-ink);">${s.price.toLocaleString('ru-RU')} ₽</strong></small></div>
-    <div class="row" style="gap:5px;">
-      <button class="btn-light btn-sm" onclick="openServiceFormModal(${s.id})">${ICONS.edit}</button>
-      <button class="btn-red btn-sm" onclick="delService(${s.id})">✕</button>
-    </div>
-  </div>`).join('');
-
-  document.getElementById('tab-services').innerHTML = `<div class="card">
-    <h4 style="margin-bottom:10px;">Базовый график и буфер на уборку</h4>
-    <div class="row" style="margin-bottom:6px;">
-      <div style="flex:1;"><small style="color:var(--muted);">Начало дня</small><input type="time" value="${state.scheduleCfg.start}" onchange="state.scheduleCfg.start=this.value;saveState()"></div>
-      <div style="flex:1;"><small style="color:var(--muted);">Конец дня</small><input type="time" value="${state.scheduleCfg.end}" onchange="state.scheduleCfg.end=this.value;saveState()"></div>
-      <div style="flex:1;"><small style="color:var(--muted);">Буфер, мин</small><input type="number" value="${state.scheduleCfg.breakMin}" onchange="state.scheduleCfg.breakMin=Number(this.value)||0;saveState()"></div>
-    </div>
-    <small style="display:block;color:var(--muted);margin-bottom:10px;">Буфер — пауза после каждого клиента. Часы конкретного дня меняются в «Графике».</small>
-    <div class="row" style="gap:4px;">${dayBtns}</div>
-  </div>
-  <div class="card">
-    <div class="row between" style="margin-bottom:8px;">
-      <h4>Прайс услуг (${state.services.length})</h4>
-      <button class="btn-gold btn-sm" onclick="openServiceFormModal()">+ Услуга</button>
-    </div>${srvHtml}
-  </div>`;
+  document.getElementById('tab-income').innerHTML =
+    '<div class="stat-grid">' +
+      '<div class="stat-card"><small style="color:var(--muted);">Сегодня по записи</small><div style="font-size:20px;font-weight:700;color:var(--mint-ink);margin-top:4px;">' + todaySum.toLocaleString('ru-RU') + ' ₽</div></div>' +
+      '<div class="stat-card"><small style="color:var(--muted);">За текущий месяц</small><div style="font-size:20px;font-weight:700;margin-top:4px;">' + monthSum.toLocaleString('ru-RU') + ' ₽</div></div>' +
+      '<div class="stat-card"><small style="color:var(--muted);">Записей в месяце</small><div style="font-size:20px;font-weight:700;margin-top:4px;">' + monthBookings.length + '</div></div>' +
+      '<div class="stat-card"><small style="color:var(--muted);">Средний чек</small><div style="font-size:20px;font-weight:700;color:#8c5e3c;margin-top:4px;">' + avgCheck.toLocaleString('ru-RU') + ' ₽</div></div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<div class="row between" style="margin-bottom:8px;">' +
+        '<strong>План месяца: ' + (state.monthPlan || 0).toLocaleString('ru-RU') + ' ₽ (' + pct + '%)</strong>' +
+        '<button class="btn-light btn-sm" onclick="editMonthPlan()">Цель</button>' +
+      '</div>' +
+      '<div style="height:10px;background:#f2f1f6;border-radius:999px;overflow:hidden;">' +
+        '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#c99b7a,#a97755);border-radius:999px;"></div>' +
+      '</div>' +
+    '</div>';
 }
 
-function toggleWorkDay(dayIdx) {
-  const off = state.scheduleCfg.offDays || [];
-  const i = off.indexOf(dayIdx);
-  if (i >= 0) off.splice(i, 1); else off.push(dayIdx);
-  state.scheduleCfg.offDays = off;
+function editMonthPlan() {
+  const v = prompt('План выручки на месяц, ₽:', String(state.monthPlan || 120000));
+  if (v !== null && Number(v) > 0) { state.monthPlan = Number(v); saveState(); renderAll(); }
+}
+
+function resetDemoData() {
+  if (!confirm('Вернуть исходные 10 услуг, 10 клиентов и тестовые записи?')) return;
+  state = createDefaultState();
   saveState(); renderAll();
 }
 
-function openServiceFormModal(editId = null) {
-  const s = editId ? state.services.find(x => Number(x.id) === Number(editId)) : null;
-  openModal(`<h3 style="margin-bottom:10px;">${s ? 'Редактировать услугу' : 'Новая услуга'}</h3>
-    <input id="ns-name" placeholder="Название (напр. Стрижка + укладка)" value="${s ? s.name.replace(/"/g, '&quot;') : ''}">
-    <div class="row"><input id="ns-dur" type="number" placeholder="Время, мин (60)" value="${s ? s.dur : ''}"><input id="ns-price" type="number" placeholder="Цена, ₽" value="${s ? s.price : ''}"></div>
-    <div class="row"><button class="btn-gold" style="flex:1;" onclick="saveServiceForm(${editId || 'null'})">Сохранить</button><button class="btn-light" onclick="closeModal()">Отмена</button></div>`);
+function renderAll() {
+  renderHeader();
+  renderScheduleTab();
+  renderServicesTab();
+  renderClientsTab();
+  renderIncomeTab();
 }
 
-function saveServiceForm(editId) {
-  const name = document.getElementById('ns-name').value.trim();
-  const dur = Number(document.getElementById('ns-dur').value) || 60;
-  const price = Number(document.getElementById('ns-price').value) || 0;
-  if (!name) return alert('Введите название');
-  if (editId) {
-    const s = state.services.find(x => Number(x.id) === Number(editId));
-    if (s) { s.name = name; s.dur = dur; s.price = price; }
-  } else state.services.push({ id: Date.now(), name, dur, price });
-  saveState(); closeModal(); renderAll();
-}
-function delService(id) { if (!confirm('Удалить услугу?')) return; state.services = state.services.filter(s => s.id !== id); saveState(); renderAll(); }
-
-function renderClientsTab() {
-  const now = new Date();
-  const daysAgo = (dStr) => Math.floor((now - new Date(dStr + 'T12:00:00')) / 86400000);
-  const list = state.clients.filter(c => clientFilter === 'all' || daysAgo(c.lastVisit) >= 30);
-  const oldCnt = state.clients.filter(c => daysAgo(c.lastVisit) >= 30).length;
-  const getIni = (n) => String(n || '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-
-  const cardsHtml = list.map(c => {
-    const ago = daysAgo(c.lastVisit);
-    const promoMsg = encodeURIComponent(`Привет, ${c.name}! Давно не виделись 😊 На этой неделе есть свободные окошки и для вас действует скидка ${c.discount || 10}%. Записать вас?`);
-    const waDigits = String(c.phone).replace(/\D/g, '');
-    const waLink = `https://wa.me{waDigits}?text=${promoMsg}`;
-    return `<div class="card" style="padding:13px;">
-      <div class="row between">
-        <div class="row" style="flex:1;min-width:0;gap:10px;">
-          <div class="avatar">${getIni(c.name)}</div>
-          <div style="min-width:0;flex:1;">
-            <strong style="font-size:14.5px;">${c.name}</strong> ${c.discount ? `<span class="badge b-gold">-${c.discount}%</span>` : ''}
-            <div style="font-size:12px;color:var(--muted);margin-top:2px;">${c.phone} · ${ago > 0 ? ago + ' дн. назад' : 'сегодня'}</div>
-          </div>
-        </div>
-        <div class="row" style="gap:5px;flex-shrink:0;">
-          <button class="btn-light btn-sm" onclick="openClientFormModal(${c.id})">${ICONS.edit}</button>
-          <a href="${waLink}" target="_blank" style="text-decoration:none;"><button class="btn-green btn-sm">${ICONS.msg}</button></a>
-        </div>
-      </div>
-      ${c.note ? `<div style="margin-top:8px;font-size:12.5px;color:#52525b;background:#f9f8fb;padding:7px 10px;border-radius:11px;">${c.note}</div>` : ''}
-    </div>`;
-  }).join('');
-
-  document.getElementById('tab-clients').innerHTML = `<div class="card">
-    <div class="row between" style="margin-bottom:10px;">
-      <h4>Клиенты (${state.clients.length})</h4>
-      <button class="btn-gold btn-sm" onclick="openClientFormModal()">+ Клиент</button>
-    </div>
-    <div style="background:#f2f1f6;padding:3px;border-radius:12px;display:flex;gap:4px;">
-      <button class="btn-sm" style="flex:1;background:${clientFilter === 'all' ? '#fff' : 'transparent'};color:var(--ink);box-shadow:${clientFilter === 'all' ? '0 2px 6px rgba(0,0,0,.06)' : 'none'};" onclick="clientFilter='all';renderAll()">Все (${state.clients.length})</button>
-      <button class="btn-sm" style="flex:1;background:${clientFilter === 'old' ? '#fff' : 'transparent'};color:var(--ink);box-shadow:${clientFilter === 'old' ? '0 2px 6px rgba(0,0,0,.06)' : 'none'};" onclick="clientFilter='old';renderAll()">Не были 30+ дн. (${oldCnt})</button>
-    </div>
-  </div>${cardsHtml}`;
-}
-
-function openClientFormModal(editId = null) {
-  const c = editId ? state.clients.find(x => Number(x.id) === Number(editId)) : null;
-  openModal(`<h3 style="margin-bottom:10px;">${c ? 'Редактировать клиента' : 'Новый клиент'}</h3>
-    <input id="nc-name" placeholder="ФИО клиента" value="${c ? c.name.replace(/"/g, '&quot;') : ''}">
-    <div class="row"><input id="nc-phone" placeholder="Телефон" value="${c ? c.phone : ''}"><input id="nc-disc" type="number" placeholder="Скидка % (0)" value="${c ? c.discount : ''}"></div>
-    <textarea id="nc-note" rows="2" placeholder="Заметка мастера (формула краски, предпочтения)">${c ? c.note : ''}</textarea>
-    <div class="row"><button class="btn-gold" style="flex:1;" onclick="saveClientForm(${editId || 'null'})">Сохранить</button><button class="btn-light" onclick="closeModal()">Отмена</button></div>`);
-}
-
-function saveClientForm(editId) {
-  const name = document.getElementById('nc-name').value.trim();
-  if (!name) return alert('Введите имя');
-  const phone = document.getElementById('nc-phone').value.trim() || 'Не указан';
-  const discount = Number(document.getElementById('nc-disc').value) || 0;
-  const note = document.getElementById('nc-note').value.trim();
-  if (editId) {
-    const c = state.clients.find(x => Number(x.id) === Number(editId));
-    if (c) { c.name = name; c.phone = phone; c.discount = discount; c.note = note; }
-  } else state.clients.unshift({ id: Date.now(), name, phone, discount, note, lastVisit: addDaysStr(0) });
-  saveState(); closeModal(); renderAll();
-}
+renderAll();
